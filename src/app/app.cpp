@@ -50,16 +50,25 @@
 #endif
 
 #ifndef APP_CONFIG_FILE
-#define APP_CONFIG_FILE "template-app.conf"
+#define APP_CONFIG_FILE "zero-power-app.conf"
 #endif
 
 namespace app {
 namespace {
 
+constexpr uint32_t kPowerRefreshIntervalMs = 2000;
+
 void quit_requested_observer(lv_observer_t* observer, lv_subject_t* subject) {
     auto* running = static_cast<bool*>(lv_observer_get_user_data(observer));
     if (running && lv_subject_get_int(subject)) {
         *running = false;
+    }
+}
+
+void power_refresh_timer_cb(lv_timer_t* timer) {
+    auto* view_model = static_cast<viewmodel::BaseViewModel*>(lv_timer_get_user_data(timer));
+    if (view_model) {
+        view_model->refresh_light();
     }
 }
 
@@ -75,13 +84,13 @@ std::string writable_config_path() {
     if (const char* xdg_config_home = std::getenv("XDG_CONFIG_HOME")) {
         const std::filesystem::path root(xdg_config_home);
         if (!root.empty() && root.is_absolute()) {
-            return (root / "template-app" / "template-app.conf").string();
+            return (root / "zero-power-app" / "zero-power-app.conf").string();
         }
     }
     if (const char* home = std::getenv("HOME")) {
         const std::filesystem::path root(home);
         if (!root.empty() && root.is_absolute()) {
-            return (root / ".config" / "template-app" / "template-app.conf").string();
+            return (root / ".config" / "zero-power-app" / "zero-power-app.conf").string();
         }
     }
     return APP_CONFIG_FILE;
@@ -135,7 +144,7 @@ private:
                 const auto result = platform::screenshot::capture_active_screen();
                 if (result.success) {
                     LOG_INFO("screenshot saved: {}", result.path);
-                    toast_->show_highlighted("Saved to ",
+                    toast_->show_highlighted("저장됨 ",
                                              result.path,
                                              "",
                                              view::widgets::ToastTone::Success,
@@ -144,7 +153,7 @@ private:
                 }
                 else {
                     LOG_WARN("screenshot failed: {}", result.error);
-                    toast_->show("Screenshot failed: " + result.error,
+                    toast_->show("스크린샷 실패: " + result.error,
                                  view::widgets::ToastTone::Error,
                                  3200);
                 }
@@ -172,12 +181,7 @@ private:
             return true;
         }
 
-        const bool is_escape = key == LV_KEY_ESC;
-        const bool is_home_exit_key =
-            key == '4' &&
-            ((!long_pressed && view_model_.current_page() == model::AppPage::Apple) ||
-             (long_pressed && exit_key_pressed_ == key));
-        if (!is_escape && !is_home_exit_key) {
+        if (key != LV_KEY_ESC) {
             return false;
         }
 
@@ -189,13 +193,11 @@ private:
         }
         else {
             exit_key_pressed_ = key;
-            exit_armed_ = view_model_.current_page() == model::AppPage::Apple;
-            if (exit_armed_) {
-                toast_->show_persistent_highlighted("Hold ",
-                                                    "ESC",
-                                                    " to exit",
-                                                    view::widgets::ToastTone::Warning);
-            }
+            exit_armed_ = true;
+            toast_->show_persistent_highlighted("ESC ",
+                                                "길게",
+                                                " 눌러 종료",
+                                                view::widgets::ToastTone::Warning);
         }
         return true;
     }
@@ -207,9 +209,6 @@ private:
 
         if (exit_armed_) {
             toast_->hide();
-        } else if (key == LV_KEY_ESC &&
-                   view_model_.current_page() == model::AppPage::Butter) {
-            view_model_.show_apple_page();
         }
         exit_key_pressed_ = 0;
         exit_armed_ = false;
@@ -273,7 +272,7 @@ lv_display_t* init_device_display() {
 
 int Application::run() {
     logger::Logger::init();
-    logger::Logger::set_tag("template");
+    logger::Logger::set_tag("zero-power");
 
     lv_init();
 
@@ -334,6 +333,12 @@ int Application::run() {
     screen_manager.start();
     ShortcutController shortcuts(view_model, assets);
 
+    // One full status read at startup, then a cheap sysfs-only refresh on a
+    // 2 s timer so the popen-based probes (iw / vcgencmd) stay off the loop.
+    view_model.refresh_power();
+    lv_timer_t* power_refresh_timer =
+        lv_timer_create(power_refresh_timer_cb, kPowerRefreshIntervalMs, &view_model);
+
     DarkModePersistence dark_mode_persistence{user_config_path, view_model.is_dark_mode()};
     auto* dark_mode_observer = lv_subject_add_observer(view_model.dark_mode_subject(),
                                                         persist_dark_mode_observer,
@@ -360,6 +365,10 @@ int Application::run() {
         lv_delay_ms(std::clamp<uint32_t>(time_until_next, 1, 5));
     }
 
+    if (power_refresh_timer) {
+        lv_timer_delete(power_refresh_timer);
+        power_refresh_timer = nullptr;
+    }
     if (quit_observer) {
         lv_observer_remove(quit_observer);
     }

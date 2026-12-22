@@ -10,9 +10,9 @@
 
 namespace screen {
 
-class AppleScreen : public BaseScreen {
+class PowerScreen : public BaseScreen {
 public:
-    AppleScreen(viewmodel::BaseViewModel& view_model, app::AssetManager& assets);
+    PowerScreen(viewmodel::BaseViewModel& view_model, app::AssetManager& assets);
 
 private:
     void build_content(lv_obj_t* content) override;

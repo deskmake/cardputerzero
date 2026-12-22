@@ -16,7 +16,7 @@
 #include <utility>
 
 #ifndef APP_NAME
-#define APP_NAME "template_app"
+#define APP_NAME "zero_power_app"
 #endif
 
 #ifndef APP_CMAKE_ASSETS_ROOT

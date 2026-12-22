@@ -6,8 +6,8 @@
 
 #include "screen_manager.h"
 
-#include "apple_screen.h"
-#include "butter_screen.h"
+#include "detail_screen.h"
+#include "power_screen.h"
 
 namespace app {
 namespace {
@@ -53,15 +53,15 @@ void ScreenManager::start() {
                                                          nullptr);
 }
 
-void ScreenManager::show_apple_screen() {
-    load_screen(std::make_unique<screen::AppleScreen>(view_model_, assets_));
-    loaded_page_ = model::AppPage::Apple;
+void ScreenManager::show_power_screen() {
+    load_screen(std::make_unique<screen::PowerScreen>(view_model_, assets_));
+    loaded_page_ = model::AppPage::Power;
     has_loaded_page_ = true;
 }
 
-void ScreenManager::show_butter_screen() {
-    load_screen(std::make_unique<screen::ButterScreen>(view_model_, assets_));
-    loaded_page_ = model::AppPage::Butter;
+void ScreenManager::show_detail_screen() {
+    load_screen(std::make_unique<screen::DetailScreen>(view_model_, assets_));
+    loaded_page_ = model::AppPage::Detail;
     has_loaded_page_ = true;
 }
 
@@ -82,12 +82,12 @@ void ScreenManager::flush_requested_page() {
         return;
     }
 
-    if (requested_page_ == model::AppPage::Butter) {
-        show_butter_screen();
+    if (requested_page_ == model::AppPage::Detail) {
+        show_detail_screen();
         return;
     }
 
-    show_apple_screen();
+    show_power_screen();
 }
 
 lv_obj_t* ScreenManager::current_screen() const {
