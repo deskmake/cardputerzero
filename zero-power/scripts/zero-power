@@ -1,0 +1,219 @@
+#!/bin/bash
+# zero-power — CardputerZero 전원 프로필 전환 도구
+# 프로필: ac(응답 우선) / bat(균형) / min(배터리 최대) / auto(전원 감지 자동 전환)
+set -u
+MODE_FILE=/etc/zero-power-mode
+LAST_FILE=/etc/zero-power-last
+CPU_DIR=/sys/devices/system/cpu
+BL=/sys/class/backlight/backlight
+SCREEN_SAVE=/tmp/zero-power-screen.brightness
+PS_DIR=/sys/class/power_supply/bq27220-0
+LOW_BAT=${ZP_LOW_BAT:-20}
+SRC_PREV=/tmp/zero-power-src.prev
+SRC_COUNT=/tmp/zero-power-src.count
+IW=$(command -v iw 2>/dev/null || { [ -x /usr/sbin/iw ] && echo /usr/sbin/iw; })
+
+is_root() { [ "$(id -u)" -eq 0 ]; }
+wfile() { # $1=경로 $2=값
+  if is_root; then printf '%s\n' "$2" > "$1" 2>/dev/null && return 0
+  else printf '%s\n' "$2" | sudo -n tee "$1" >/dev/null 2>&1 && return 0; fi
+  return 1
+}
+run_sudo() { if is_root; then "$@"; else sudo -n "$@"; fi; }
+cur_mode() { cat "$MODE_FILE" 2>/dev/null || echo ac; }
+
+set_gov() {
+  local g="$1" f ok=1
+  for f in "$CPU_DIR"/cpu*/cpufreq/scaling_governor; do
+    wfile "$f" "$g" || ok=0
+  done
+  if [ "$ok" -eq 1 ]; then echo "governor -> $g"; else echo "오류: governor 설정 실패" >&2; return 1; fi
+}
+
+wifips() {
+  if [ -z "${IW:-}" ]; then echo "wifi ps  : iw 미설치"; return 0; fi
+  local d; d=$(run_sudo "$IW" dev 2>/dev/null | awk '/^[[:space:]]*Interface /{print $2; exit}')
+  [ -n "$d" ] || { echo "wifi ps  : wireless 인터페이스 없음"; return 0; }
+  case "${1:-status}" in
+    on)  run_sudo "$IW" dev "$d" set power_save on  >/dev/null 2>&1 && echo "wifi ps -> on ($d)" ;;
+    off) run_sudo "$IW" dev "$d" set power_save off >/dev/null 2>&1 && echo "wifi ps -> off ($d)" ;;
+    *)   echo -n "wifi ps  : "; run_sudo "$IW" dev "$d" get power_save 2>/dev/null || echo "?" ;;
+  esac
+}
+
+# 전원 소스 감지 (하이브리드): ac|bat|unknown 반환
+# 근거: 기기는 켜진 동안 항상 전력을 소모 → current_now=0 이면 배터리 미공급 = AC
+#       current_now<0 또는 status=Discharging 이면 배터리
+detect_source() {
+  [ -d "$PS_DIR" ] || { echo "unknown"; return; }
+  local st cur
+  st=$(cat "$PS_DIR/status" 2>/dev/null || echo "")
+  cur=$(cat "$PS_DIR/current_now" 2>/dev/null || cat "$PS_DIR/current_instant" 2>/dev/null || echo "")
+  case "$st" in
+    *[Dd]ischarg*) echo "bat"; return ;;
+    *[Cc]harging*) echo "ac";  return ;;
+  esac
+  case "$cur" in
+    -*) echo "bat"; return ;;
+  esac
+  case "$cur" in
+    ''|*[!0-9]*) echo "unknown"; return ;;
+  esac
+  if [ "${cur:-0}" -gt 0 ] 2>/dev/null; then echo "ac"; return; fi
+  echo "ac"
+}
+
+power_source() { # 사람이 읽는 표시용
+  [ -d "$PS_DIR" ] || { echo "전원: 정보 없음"; return; }
+  local src st cur
+  src=$(detect_source)
+  st=$(cat "$PS_DIR/status" 2>/dev/null || echo "?")
+  cur=$(cat "$PS_DIR/current_now" 2>/dev/null || echo "?")
+  case "$src" in
+    bat) echo "전원: 배터리 구동 (status=$st, current=$cur)" ;;
+    ac)  echo "전원: AC 연결 (status=$st, current=$cur)" ;;
+    *)   echo "전원: 알 수 없음 (status=$st, current=$cur)" ;;
+  esac
+}
+
+battery_info() {
+  if [ -d "$PS_DIR" ]; then
+    echo "battery  : $(cat "$PS_DIR/capacity" 2>/dev/null)% / $(cat "$PS_DIR/status" 2>/dev/null)"
+    power_source
+  else echo "battery  : none"; fi
+}
+
+cpuidle_note() {
+  local cur; cur=$(cat /sys/devices/system/cpu/cpuidle/current_governor 2>/dev/null || echo "?")
+  echo "cpuidle  : $cur (이 커널에는 governors 목록 없음 — 변경 미지원, 표시만)"
+}
+
+set_profile() { # governor+wifi만 적용 (모드 파일 안 씀)
+  case "$1" in
+    ac)  set_gov performance; wifips off ;;
+    bat) set_gov schedutil;   wifips on ;;
+    min) set_gov powersave;   wifips on ;;
+    *) return 2 ;;
+  esac
+}
+
+# auto 모드에서 전원 소스별 목표 프로필: ac -> ac, bat -> bat (저전압 <=LOW_BAT 이면 min)
+auto_target() {
+  case "$1" in
+    ac) echo ac ;;
+    bat)
+      local cap; cap=$(cat "$PS_DIR/capacity" 2>/dev/null || echo "")
+      if [ -n "$cap" ] && [ "$cap" -le "$LOW_BAT" ] 2>/dev/null; then echo min
+      else echo bat; fi ;;
+    *) echo "" ;;
+  esac
+}
+
+apply_profile() {
+  set_profile "$1" || { echo "사용법: zero-power {ac|bat|min|auto|status|apply|detect|wifips <on|off>|screen <off|on>|bri <0-100>}" >&2; return 2; }
+  wfile "$MODE_FILE" "$1" 2>/dev/null || echo "(경고: $MODE_FILE 기록 실패)"
+  wfile "$LAST_FILE" "$1" 2>/dev/null || true
+  echo "mode -> $1 (저장됨)"
+}
+
+# 타이머용: auto 모드일 때만 감지→전환, 변경 없으면 조용히 패스
+# 같은 판정이 2회 연속일 때만 반영(히스테리시스) — 경계에서의 왕복 전환 방지
+auto_apply() {
+  local m; m=$(cur_mode)
+  [ "$m" = "auto" ] || return 0
+  local src prev count
+  src=$(detect_source)
+  prev=$(cat "$SRC_PREV" 2>/dev/null || echo "")
+  count=$(cat "$SRC_COUNT" 2>/dev/null || echo 0)
+  if [ "$src" = "$prev" ]; then count=$((count + 1)); else prev="$src"; count=1; fi
+  wfile "$SRC_PREV" "$prev" 2>/dev/null || true
+  wfile "$SRC_COUNT" "$count" 2>/dev/null || true
+  [ "$count" -ge 2 ] || return 0
+  local target; target=$(auto_target "$prev")
+  [ -n "$target" ] || return 0
+  local last; last=$(cat "$LAST_FILE" 2>/dev/null || echo none)
+  [ "$last" = "$target" ] && return 0
+  set_profile "$target" >/dev/null 2>&1
+  wfile "$LAST_FILE" "$target" 2>/dev/null || true
+  echo "auto: $prev -> $target 프로필 적용"
+}
+
+status() {
+  echo "mode     : $(cur_mode)"
+  echo -n "governor : "; cat "$CPU_DIR"/cpu*/cpufreq/scaling_governor 2>/dev/null | sort | uniq -c | tr '\n' ' '; echo
+  printf 'freq     : %s kHz\n' "$(cat "$CPU_DIR"/cpu0/cpufreq/scaling_cur_freq 2>/dev/null)"
+  cpuidle_note
+  wifips ""
+  battery_info
+  echo -n "backlight: "; cat "$BL/brightness" 2>/dev/null || echo "n/a"
+  echo -n "hdmi     : "; vcgencmd display_power 2>/dev/null || echo "n/a"
+}
+
+screen() {
+  case "${1:-}" in
+    off)
+      cur=$(cat "$BL/brightness" 2>/dev/null || 0)
+      # 이미 꺼져 있으면(0) 저장값을 0으로 덮어쓰지 않는다
+      if [ "${cur:-0}" -gt 0 ] 2>/dev/null; then wfile "$SCREEN_SAVE" "$cur"; fi
+      wfile "$BL/brightness" 0
+      vcgencmd display_power 0 >/dev/null 2>&1
+      echo "screen -> off (backlight 저장: $cur)" ;;
+    on)
+      cur=$(cat "$SCREEN_SAVE" 2>/dev/null || echo "")
+      case "$cur" in ''|*[!0-9]*) cur=50 ;; esac
+      [ "$cur" -gt 0 ] 2>/dev/null || cur=50
+      wfile "$BL/brightness" "$cur"
+      vcgencmd display_power 1 >/dev/null 2>&1
+      rm -f "$SCREEN_SAVE" 2>/dev/null
+      echo "screen -> on (backlight: $cur)" ;;
+    *) echo "사용법: zero-power screen off|on" >&2; return 2 ;;
+  esac
+}
+
+brightness() {
+  local v="${1:-}"
+  case "$v" in ''|*[!0-9]*) echo "사용법: zero-power bri <0-100>" >&2; return 2 ;; esac
+  [ "$v" -gt 100 ] && v=100
+  if wfile "$BL/brightness" "$v"; then echo "brightness -> $v"; else echo "오류: 밝기 설정 실패" >&2; return 1; fi
+}
+
+case "${1:-status}" in
+  ac) apply_profile ac ;;
+  bat) apply_profile bat ;;
+  min) apply_profile min ;;
+  auto)
+    wfile "$MODE_FILE" "auto" 2>/dev/null || echo "(경고: auto 모드 기록 실패)"
+    rm -f "$SRC_PREV" "$SRC_COUNT" 2>/dev/null
+    src=$(detect_source)
+    echo "auto 모드 켜짐 — 감지: $src (status=$(cat "$PS_DIR/status" 2>/dev/null || echo '?'), current=$(cat "$PS_DIR/current_now" 2>/dev/null || echo '?'))"
+    tgt=$(auto_target "$src")
+    if [ -n "$tgt" ]; then
+      set_profile "$tgt"
+      echo "-> $tgt 프로필 적용"
+      wfile "$LAST_FILE" "$tgt" 2>/dev/null
+    else
+      echo "-> 전원 알 수 없음 — 현재 프로필 유지"
+    fi
+    ;;
+  auto-apply) auto_apply ;;
+  detect) detect_source ;;
+  status) status ;;
+  apply)
+    m=$(cur_mode)
+    if [ "$m" = "auto" ]; then
+      src=$(detect_source)
+      tgt=$(auto_target "$src")
+      [ -n "$tgt" ] || { tgt=ac; echo "(boot: 전원 알 수 없음 — ac 기본 적용)"; }
+      set_profile "$tgt"; wfile "$LAST_FILE" "$tgt"
+      echo "boot: auto 모드, 감지=$src 적용=$tgt"
+    else
+      apply_profile "$m"
+      if [ "$m" = "ac" ] && [ "$(detect_source)" = "bat" ]; then
+        echo "힌트: 배터리 구동 중 — 'zero-power bat' 권장"
+      fi
+    fi ;;
+  wifips) wifips "${2:-status}" ;;
+  screen) screen "${2:-}" ;;
+  bri) brightness "${2:-}" ;;
+  *) echo "사용법: zero-power {ac|bat|min|auto|status|apply|detect|wifips <on|off>|screen <off|on>|bri <0-100>}" >&2; exit 2 ;;
+esac
