@@ -22,6 +22,10 @@
 #define APP_ZERO_POWER_CLI "/usr/local/bin/zero-power"
 #endif
 
+#ifndef APP_ZERO_POWER_LAST_FILE
+#define APP_ZERO_POWER_LAST_FILE "/etc/zero-power-last"
+#endif
+
 #ifndef APP_CPU_FREQ_ROOT
 #define APP_CPU_FREQ_ROOT "/sys/devices/system/cpu/cpu0/cpufreq"
 #endif
@@ -105,9 +109,22 @@ void read_mode(PowerStatus& status) {
     else if (mode == "min") {
         status.mode = PowerMode::Min;
     }
+    else if (mode == "auto") {
+        status.mode = PowerMode::Auto;
+    }
     else {
         status.mode = PowerMode::Ac;
     }
+}
+
+void read_applied(PowerStatus& status) {
+    std::string last;
+    if (!read_text_file(APP_ZERO_POWER_LAST_FILE, last) || last.empty()) {
+        return;
+    }
+    std::transform(last.begin(), last.end(), last.begin(),
+                   [](unsigned char ch) { return static_cast<char>(std::tolower(ch)); });
+    std::snprintf(status.applied, sizeof(status.applied), "%s", last.c_str());
 }
 
 void read_cpu(PowerStatus& status) {
@@ -170,6 +187,8 @@ const char* power_mode_name(PowerMode mode) {
             return "BAT";
         case PowerMode::Min:
             return "MIN";
+        case PowerMode::Auto:
+            return "AUTO";
         case PowerMode::Ac:
         default:
             return "AC";
@@ -182,6 +201,7 @@ PowerStatus read_power_status() {
     PowerStatus status;
     status.mode = PowerMode::Ac;
     std::snprintf(status.governor, sizeof(status.governor), "schedutil");
+    std::snprintf(status.applied, sizeof(status.applied), "ac");
     status.cpu_freq_khz = 1000000;
     status.wifi_ps = 1;
     status.source = PowerSource::Battery;
@@ -210,11 +230,20 @@ bool set_screen_power(bool) {
     return true;
 }
 
+int read_brightness() {
+    return 50;
+}
+
+bool set_brightness(int) {
+    return true;
+}
+
 #else // !USE_DESKTOP
 
 PowerStatus read_power_status() {
     PowerStatus status;
     read_mode(status);
+    read_applied(status);
     read_cpu(status);
     read_source(status);
     return status;
@@ -241,6 +270,13 @@ void read_wifi_ps(PowerStatus& status) {
 }
 
 void read_screen_state(PowerStatus& status) {
+    // vcgencmd display_power reports 1 even when the backlight is off on this
+    // device, so use the backlight brightness (0 = off) as the source of truth.
+    const int32_t brightness = read_int_file("/sys/class/backlight/backlight/brightness", -1);
+    if (brightness >= 0) {
+        status.screen_on = brightness > 0;
+        return;
+    }
     const std::string output = run_command("vcgencmd display_power 2>/dev/null");
     if (output.find("display_power=1") != std::string::npos) {
         status.screen_on = true;
@@ -258,6 +294,9 @@ bool apply_power_mode(PowerMode mode) {
             break;
         case PowerMode::Min:
             argument = "min";
+            break;
+        case PowerMode::Auto:
+            argument = "auto";
             break;
         case PowerMode::Ac:
         default:
@@ -277,6 +316,18 @@ bool set_wifi_power_save(bool on) {
 bool set_screen_power(bool on) {
     const std::string command =
         std::string(APP_ZERO_POWER_CLI) + std::string(" screen ") + (on ? "on" : "off");
+    return std::system(command.c_str()) == 0;
+}
+
+int read_brightness() {
+    return read_int_file("/sys/class/backlight/backlight/brightness");
+}
+
+bool set_brightness(int percent) {
+    if (percent < 0) percent = 0;
+    if (percent > 100) percent = 100;
+    const std::string command =
+        std::string(APP_ZERO_POWER_CLI) + " bri " + std::to_string(percent);
     return std::system(command.c_str()) == 0;
 }
 

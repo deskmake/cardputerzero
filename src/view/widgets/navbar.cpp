@@ -24,7 +24,7 @@ struct IconSpec {
     bool standard_font;
 };
 
-constexpr std::array<int32_t, 5> kNavButtonXOffsets = {30, 17, 2, -15, -30};
+constexpr std::array<int32_t, 5> kNavButtonXOffsets = {0, 0, 0, 0, 0};
 
 } // namespace
 
@@ -83,7 +83,7 @@ void NavBar::create_icon_buttons() {
     for (size_t i = 0; i < icon_buttons_.size(); ++i) {
         icon_buttons_[i] = std::make_unique<IconButton>(core_obj_,
                                                         view_model_,
-                                                        32,
+                                                        48,
                                                         24,
                                                         "",
                                                         icon_font_ ? icon_font_ : &lv_font_montserrat_14,
@@ -99,7 +99,7 @@ void NavBar::create_icon_buttons() {
 }
 
 void NavBar::update_icon_buttons() {
-    const bool is_detail_page = view_model_.current_page() == model::AppPage::Detail;
+    const auto page = view_model_.current_page();
     const bool is_dark_mode = view_model_.is_dark_mode();
     const char* theme_icon = is_dark_mode ? ICON_SUN : ICON_MOON;
     const int current_mode = lv_subject_get_int(view_model_.power_mode_subject());
@@ -112,25 +112,35 @@ void NavBar::update_icon_buttons() {
         return text;
     };
 
-    /* Power page: AC / BAT / MIN profiles, page switch, screen toggle. */
+    /* Power page: AC / BAT / MIN / AUTO profiles, page switch. */
     const std::array<IconSpec, 5> power_icons = {{
         {mode_label("AC", platform::PowerMode::Ac), set_mode_ac_cb, true},
         {mode_label("BAT", platform::PowerMode::Bat), set_mode_bat_cb, true},
         {mode_label("MIN", platform::PowerMode::Min), set_mode_min_cb, true},
+        {mode_label("AUTO", platform::PowerMode::Auto), set_mode_auto_cb, true},
         {ICON_SQUARE_ARROW_RIGHT, toggle_page_cb, false},
-        {ICON_SIGN_OUT, toggle_screen_cb, false},
     }};
     /* Detail page: WiFi power save, theme, screen, page switch, quit. */
     const std::array<IconSpec, 5> detail_icons = {{
         {"WiFi", toggle_wifi_cb, true},
         {theme_icon, toggle_theme_cb, false},
         {"화면", toggle_screen_cb, true},
-        {ICON_SQUARE_ARROW_LEFT, toggle_page_cb, false},
+        {ICON_SQUARE_ARROW_RIGHT, toggle_page_cb, false},
+        {ICON_SIGN_OUT, request_quit_cb, false},
+    }};
+    /* Settings page: dim delay, dim level, screen-off delay, page switch, quit. */
+    const std::array<IconSpec, 5> settings_icons = {{
+        {"감소", cycle_dim_after_cb, true},
+        {"밝기", cycle_dim_brightness_cb, true},
+        {"꺼짐", cycle_screen_off_cb, true},
+        {ICON_SQUARE_ARROW_RIGHT, toggle_page_cb, false},
         {ICON_SIGN_OUT, request_quit_cb, false},
     }};
 
-    const auto& icons = is_detail_page ? detail_icons : power_icons;
-    const lv_font_t* standard_font = assets_.load_standard_font(14);
+    const auto& icons = page == model::AppPage::Power    ? power_icons
+                      : page == model::AppPage::Detail   ? detail_icons
+                                                         : settings_icons;
+    const lv_font_t* standard_font = assets_.load_standard_font(12);
 
     for (size_t i = 0; i < icon_buttons_.size(); ++i) {
         auto& button = icon_buttons_[i];
@@ -146,10 +156,14 @@ void NavBar::update_icon_buttons() {
             lv_obj_remove_event_cb(button->root(), set_mode_ac_cb);
             lv_obj_remove_event_cb(button->root(), set_mode_bat_cb);
             lv_obj_remove_event_cb(button->root(), set_mode_min_cb);
+            lv_obj_remove_event_cb(button->root(), set_mode_auto_cb);
             lv_obj_remove_event_cb(button->root(), toggle_wifi_cb);
             lv_obj_remove_event_cb(button->root(), toggle_screen_cb);
             lv_obj_remove_event_cb(button->root(), toggle_theme_cb);
             lv_obj_remove_event_cb(button->root(), toggle_page_cb);
+            lv_obj_remove_event_cb(button->root(), cycle_dim_after_cb);
+            lv_obj_remove_event_cb(button->root(), cycle_dim_brightness_cb);
+            lv_obj_remove_event_cb(button->root(), cycle_screen_off_cb);
             lv_obj_remove_event_cb(button->root(), request_quit_cb);
             if (icons[i].click_cb) {
                 lv_obj_add_event_cb(button->root(), icons[i].click_cb, LV_EVENT_CLICKED, &view_model_);
@@ -180,6 +194,13 @@ void NavBar::set_mode_min_cb(lv_event_t* event) {
     auto* view_model = static_cast<viewmodel::BaseViewModel*>(lv_event_get_user_data(event));
     if (view_model) {
         view_model->set_power_mode(platform::PowerMode::Min);
+    }
+}
+
+void NavBar::set_mode_auto_cb(lv_event_t* event) {
+    auto* view_model = static_cast<viewmodel::BaseViewModel*>(lv_event_get_user_data(event));
+    if (view_model) {
+        view_model->set_power_mode(platform::PowerMode::Auto);
     }
 }
 
@@ -215,6 +236,27 @@ void NavBar::request_quit_cb(lv_event_t* event) {
     auto* view_model = static_cast<viewmodel::BaseViewModel*>(lv_event_get_user_data(event));
     if (view_model) {
         view_model->request_quit();
+    }
+}
+
+void NavBar::cycle_dim_after_cb(lv_event_t* event) {
+    auto* view_model = static_cast<viewmodel::BaseViewModel*>(lv_event_get_user_data(event));
+    if (view_model) {
+        view_model->cycle_dim_after();
+    }
+}
+
+void NavBar::cycle_dim_brightness_cb(lv_event_t* event) {
+    auto* view_model = static_cast<viewmodel::BaseViewModel*>(lv_event_get_user_data(event));
+    if (view_model) {
+        view_model->cycle_dim_brightness();
+    }
+}
+
+void NavBar::cycle_screen_off_cb(lv_event_t* event) {
+    auto* view_model = static_cast<viewmodel::BaseViewModel*>(lv_event_get_user_data(event));
+    if (view_model) {
+        view_model->cycle_screen_off_after();
     }
 }
 

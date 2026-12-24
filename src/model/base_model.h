@@ -9,8 +9,9 @@
 namespace model {
 
 enum class AppPage {
-    Power  = 0,
-    Detail = 1,
+    Power    = 0,
+    Detail   = 1,
+    Settings = 2,
 };
 
 class BaseModel {

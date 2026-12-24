@@ -72,7 +72,32 @@ void read_battery(DeviceStatus& status) {
         std::string battery_state;
         status.battery_charging = read_text_file(entry.path() / "status", battery_state) &&
                                   battery_state == "Charging";
+        const int32_t voltage_uv = read_int_file(entry.path() / "voltage_now");
+        if (voltage_uv >= 0) {
+            status.battery_voltage_mv = voltage_uv / 1000;
+        }
+        const int32_t current_ua = read_int_file(entry.path() / "current_now");
+        if (current_ua != -1) {
+            status.battery_current_ma = current_ua / 1000;
+        }
+        const int32_t temp_dc = read_int_file(entry.path() / "temp");
+        if (temp_dc >= 0) {
+            status.battery_temp_c = temp_dc / 10;
+        }
+        status.battery_cycle_count = read_int_file(entry.path() / "cycle_count");
+        const int32_t full = read_int_file(entry.path() / "charge_full");
+        const int32_t design = read_int_file(entry.path() / "charge_full_design");
+        if (full > 0 && design > 0) {
+            status.battery_health_percent = full * 100 / design;
+        }
         return;
+    }
+}
+
+void read_thermal(DeviceStatus& status) {
+    const int32_t millicelsius = read_int_file("/sys/class/thermal/thermal_zone0/temp", -1);
+    if (millicelsius > 0) {
+        status.cpu_temp_c = millicelsius / 1000;
     }
 }
 
@@ -147,6 +172,7 @@ DeviceStatus read_device_status() {
     DeviceStatus status;
     read_network(status);
     read_battery(status);
+    read_thermal(status);
     return status;
 #endif
 }

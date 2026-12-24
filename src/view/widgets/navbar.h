@@ -33,10 +33,14 @@ private:
     static void set_mode_ac_cb(lv_event_t* event);
     static void set_mode_bat_cb(lv_event_t* event);
     static void set_mode_min_cb(lv_event_t* event);
+    static void set_mode_auto_cb(lv_event_t* event);
     static void toggle_wifi_cb(lv_event_t* event);
     static void toggle_screen_cb(lv_event_t* event);
     static void toggle_theme_cb(lv_event_t* event);
     static void toggle_page_cb(lv_event_t* event);
+    static void cycle_dim_after_cb(lv_event_t* event);
+    static void cycle_dim_brightness_cb(lv_event_t* event);
+    static void cycle_screen_off_cb(lv_event_t* event);
     static void request_quit_cb(lv_event_t* event);
     static void update_icons_cb(lv_observer_t* observer, lv_subject_t* subject);
 

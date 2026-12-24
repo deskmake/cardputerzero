@@ -33,7 +33,18 @@ void BaseModel::set_current_page(AppPage page) {
 }
 
 void BaseModel::toggle_page() {
-    current_page_ = current_page_ == AppPage::Power ? AppPage::Detail : AppPage::Power;
+    switch (current_page_) {
+        case AppPage::Power:
+            current_page_ = AppPage::Detail;
+            break;
+        case AppPage::Detail:
+            current_page_ = AppPage::Settings;
+            break;
+        case AppPage::Settings:
+        default:
+            current_page_ = AppPage::Power;
+            break;
+    }
 }
 
 } // namespace model

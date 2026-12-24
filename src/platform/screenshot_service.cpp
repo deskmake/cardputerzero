@@ -10,10 +10,12 @@
 
 #include <png.h>
 
+#include <algorithm>
 #include <chrono>
 #include <cstdio>
 #include <cstdint>
 #include <cstdlib>
+#include <cstring>
 #include <ctime>
 #include <filesystem>
 #include <string>
@@ -135,6 +137,40 @@ bool write_png(const std::filesystem::path& path,
     return true;
 }
 
+// Alpha-composite an overlay snapshot (lv_layer_top: toasts/popups) onto the base image.
+void blend_overlay(lv_draw_buf_t* base, const lv_draw_buf_t* overlay) {
+    if (!base || !overlay || !base->data || !overlay->data) {
+        return;
+    }
+    if (base->header.cf != LV_COLOR_FORMAT_ARGB8888 ||
+        overlay->header.cf != LV_COLOR_FORMAT_ARGB8888) {
+        return;
+    }
+    const int32_t width = std::min(base->header.w, overlay->header.w);
+    const int32_t height = std::min(base->header.h, overlay->header.h);
+    for (int32_t y = 0; y < height; ++y) {
+        auto* base_row = static_cast<uint8_t*>(base->data) + y * base->header.stride;
+        const auto* overlay_row =
+            static_cast<const uint8_t*>(overlay->data) + y * overlay->header.stride;
+        for (int32_t x = 0; x < width; ++x) {
+            auto* dst = base_row + x * 4;
+            const auto* src = overlay_row + x * 4;
+            const uint8_t alpha = src[3];
+            if (alpha == 0) {
+                continue;
+            }
+            if (alpha == 255) {
+                std::memcpy(dst, src, 4);
+                continue;
+            }
+            for (int c = 0; c < 3; ++c) {
+                dst[c] = static_cast<uint8_t>((src[c] * alpha + dst[c] * (255 - alpha)) / 255);
+            }
+            dst[3] = 255;
+        }
+    }
+}
+
 } // namespace
 
 CaptureResult capture_active_screen() {
@@ -158,6 +194,15 @@ CaptureResult capture_active_screen() {
     if (!snapshot) {
         result.error = "LVGL snapshot failed";
         return result;
+    }
+
+    // Include overlays (toasts, popups) drawn on the top layer.
+    if (lv_obj_t* top = lv_layer_top()) {
+        lv_draw_buf_t* top_snapshot = lv_snapshot_take(top, LV_COLOR_FORMAT_ARGB8888);
+        if (top_snapshot) {
+            blend_overlay(snapshot, top_snapshot);
+            lv_draw_buf_destroy(top_snapshot);
+        }
     }
 
     result.success = write_png(path, snapshot, result.error);

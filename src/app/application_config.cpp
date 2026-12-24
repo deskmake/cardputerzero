@@ -8,8 +8,12 @@
 
 #include <algorithm>
 #include <cctype>
+#include <cerrno>
+#include <cstdlib>
 #include <filesystem>
 #include <fstream>
+#include <string>
+#include <utility>
 #include <vector>
 
 namespace app {
@@ -43,6 +47,24 @@ bool parse_bool(const std::string& value, bool& result) {
         return true;
     }
     return false;
+}
+
+bool parse_int(const std::string& value, int& result) {
+    const auto normalized = trim(value);
+    if (normalized.empty()) {
+        return false;
+    }
+    char* end = nullptr;
+    errno = 0;
+    const long parsed = std::strtol(normalized.c_str(), &end, 10);
+    if (errno != 0 || end == normalized.c_str() || *end != '\0') {
+        return false;
+    }
+    if (parsed < -100000 || parsed > 100000) {
+        return false;
+    }
+    result = static_cast<int>(parsed);
+    return true;
 }
 
 bool is_section(const std::string& line, const std::string& expected) {
@@ -96,6 +118,29 @@ bool load_application_config(const std::string& path,
                 return false;
             }
         }
+        else if (section == "application" && key == "keep_on_charging") {
+            if (!parse_bool(line.substr(separator + 1), config.keep_on_charging)) {
+                error = "invalid keep_on_charging value at line " + std::to_string(line_number);
+                return false;
+            }
+        }
+        else if (section == "application" &&
+                 (key == "dim_after" || key == "dim_brightness" || key == "screen_off_after")) {
+            int value = 0;
+            if (!parse_int(line.substr(separator + 1), value)) {
+                error = "invalid " + key + " value at line " + std::to_string(line_number);
+                return false;
+            }
+            if (key == "dim_after") {
+                config.dim_after_sec = std::clamp(value, 0, 600);
+            }
+            else if (key == "dim_brightness") {
+                config.dim_brightness = std::clamp(value, 5, 100);
+            }
+            else {
+                config.screen_off_sec = std::clamp(value, 0, 3600);
+            }
+        }
     }
 
     return true;
@@ -124,43 +169,81 @@ bool save_application_config(const std::string& path,
         lines.push_back(line);
     }
 
+    const std::vector<std::pair<std::string, std::string>> entries = {
+        {"dark_mode", config.dark_mode ? "yes" : "no"},
+        {"dim_after", std::to_string(config.dim_after_sec)},
+        {"dim_brightness", std::to_string(config.dim_brightness)},
+        {"screen_off_after", std::to_string(config.screen_off_sec)},
+        {"keep_on_charging", config.keep_on_charging ? "yes" : "no"},
+    };
+
     std::vector<std::string> updated;
+    std::vector<bool> written(entries.size(), false);
     bool in_application_section = false;
     bool found_application_section = false;
-    bool wrote_dark_mode = false;
-    const std::string dark_mode_line = config.dark_mode ? "dark_mode=yes" : "dark_mode=no";
+
+    const auto flush_missing = [&]() {
+        for (std::size_t i = 0; i < entries.size(); ++i) {
+            if (!written[i]) {
+                updated.push_back(entries[i].first + "=" + entries[i].second);
+                written[i] = true;
+            }
+        }
+    };
 
     for (const auto& current_line : lines) {
         const auto normalized = trim(current_line);
         const bool section_header = normalized.size() >= 2 && normalized.front() == '[' &&
                                     normalized.back() == ']';
         if (section_header) {
-            if (in_application_section && !wrote_dark_mode) {
-                updated.push_back(dark_mode_line);
-                wrote_dark_mode = true;
+            if (in_application_section) {
+                flush_missing();
             }
             in_application_section = is_section(current_line, "application");
             found_application_section = found_application_section || in_application_section;
+            updated.push_back(current_line);
+            continue;
         }
 
-        if (in_application_section && is_key(current_line, "dark_mode")) {
-            if (!wrote_dark_mode) {
-                updated.push_back(dark_mode_line);
-                wrote_dark_mode = true;
+        if (in_application_section) {
+            bool replaced = false;
+            for (std::size_t i = 0; i < entries.size(); ++i) {
+                if (is_key(current_line, entries[i].first)) {
+                    if (!written[i]) {
+                        updated.push_back(entries[i].first + "=" + entries[i].second);
+                        written[i] = true;
+                    }
+                    replaced = true;
+                    break;
+                }
             }
-            continue;
+            if (replaced) {
+                continue;
+            }
         }
         updated.push_back(current_line);
     }
 
-    if (!wrote_dark_mode) {
+    if (in_application_section) {
+        flush_missing();
+    }
+
+    bool all_written = true;
+    for (bool value : written) {
+        all_written = all_written && value;
+    }
+    if (!all_written) {
         if (!updated.empty() && !updated.back().empty()) {
             updated.emplace_back();
         }
         if (!found_application_section) {
             updated.emplace_back("[application]");
         }
-        updated.push_back(dark_mode_line);
+        for (std::size_t i = 0; i < entries.size(); ++i) {
+            if (!written[i]) {
+                updated.push_back(entries[i].first + "=" + entries[i].second);
+            }
+        }
     }
 
     std::ofstream output(path, std::ios::trunc);

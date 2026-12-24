@@ -8,6 +8,7 @@
 
 #include "detail_screen.h"
 #include "power_screen.h"
+#include "settings_screen.h"
 
 namespace app {
 namespace {
@@ -65,6 +66,12 @@ void ScreenManager::show_detail_screen() {
     has_loaded_page_ = true;
 }
 
+void ScreenManager::show_settings_screen() {
+    load_screen(std::make_unique<screen::SettingsScreen>(view_model_, assets_));
+    loaded_page_ = model::AppPage::Settings;
+    has_loaded_page_ = true;
+}
+
 void ScreenManager::request_page(model::AppPage page) {
     requested_page_ = page;
 
@@ -84,6 +91,10 @@ void ScreenManager::flush_requested_page() {
 
     if (requested_page_ == model::AppPage::Detail) {
         show_detail_screen();
+        return;
+    }
+    if (requested_page_ == model::AppPage::Settings) {
+        show_settings_screen();
         return;
     }
 

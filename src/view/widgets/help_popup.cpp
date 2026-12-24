@@ -22,19 +22,27 @@ struct HelpRow {
 };
 
 constexpr std::array<HelpRow, 5> kPowerRows = {{
-    {"HOLD ESC", "종료"},
-    {"4 / 5 / 6", "AC / BAT / MIN"},
-    {"7", "상세 페이지"},
-    {"8", "화면 켜기/끄기"},
+    {"4 / 5 / 6 / 7", "AC / BAT / MIN / AUTO"},
+    {"8", "상세 페이지"},
+    {"9", "현재 상태"},
     {"FN+H / FN+J", "도움말 / 스크린샷"},
+    {"HOLD ESC", "종료"},
 }};
 
 constexpr std::array<HelpRow, 5> kDetailRows = {{
     {"4", "WiFi 절전 전환"},
     {"5", "테마 전환"},
     {"6", "화면 켜기/끄기"},
-    {"7", "전원 페이지"},
-    {"HOLD ESC", "종료"},
+    {"7", "다음 페이지"},
+    {"8 / 9 / 0", "종료 / 현재 상태 / 밝기"},
+}};
+
+constexpr std::array<HelpRow, 5> kSettingsRows = {{
+    {"4", "밝기 감소 시간"},
+    {"5", "밝기 감소 값"},
+    {"6", "화면 꺼짐 시간"},
+    {"7 / 1", "다음 페이지 / 충전 중 유지"},
+    {"8 / 9 / 0", "종료 / 현재 상태 / 밝기"},
 }};
 
 } // namespace
@@ -158,16 +166,20 @@ bool HelpPopup::visible() const {
 }
 
 void HelpPopup::update_rows(model::AppPage page) {
-    const bool detail = page == model::AppPage::Detail;
-    lv_label_set_text(page_badge_, detail ? "상세" : "전원");
+    const std::array<HelpRow, 5>* table = &kPowerRows;
+    const char* badge = "전원";
+    if (page == model::AppPage::Detail) {
+        table = &kDetailRows;
+        badge = "상세";
+    }
+    else if (page == model::AppPage::Settings) {
+        table = &kSettingsRows;
+        badge = "설정";
+    }
+    lv_label_set_text(page_badge_, badge);
     for (std::size_t i = 0; i < rows_.size(); ++i) {
-        const bool row_visible = detail ? i < kDetailRows.size() : i < kPowerRows.size();
-        if (!row_visible) {
-            lv_obj_add_flag(rows_[i].row, LV_OBJ_FLAG_HIDDEN);
-            continue;
-        }
         lv_obj_remove_flag(rows_[i].row, LV_OBJ_FLAG_HIDDEN);
-        const auto& row = detail ? kDetailRows[i] : kPowerRows[i];
+        const auto& row = (*table)[i];
         lv_label_set_text(rows_[i].key, row.key);
         lv_label_set_text(rows_[i].action, row.action);
     }
