@@ -4,12 +4,23 @@ M5CardputerZero (Raspberry Pi CM0) 핸드헬드용 자작 도구 모음입니다
 
 ## 구성
 
-| 폴더 | 설명 |
-| --- | --- |
-| [`multilingual-ime/`](multilingual-ime/) | **libczime** — 독립 다국어 입력기 (LD_PRELOAD 셰임). 한국어 2벌식·일본어 가나·중국어 병음 조성 + 기기용 설정 앱 |
-| [`zero-power/`](zero-power/) | **ZeroPowerApp** — 전원 관리 앱 (AC/BAT/MIN/AUTO 프로필, 상태 팝업, 자동 밝기 감소/화면 꺼짐 설정) + `scripts/zero-power` CLI |
+| 폴더 | 설명 | 상세 문서 |
+| --- | --- | --- |
+| [`multilingual-ime/`](multilingual-ime/) | **libczime** — 독립 다국어 입력기 (LD_PRELOAD 셰임). 한국어 2벌식·일본어 가나·중국어 병음 조성 + 기기용 설정 앱 | [docs/multilingual-ime.md](docs/multilingual-ime.md) |
+| [`zero-power/`](zero-power/) | **ZeroPowerApp** — 전원 관리 앱 (AC/BAT/MIN/AUTO 프로필, 상태 팝업, 자동 밝기 감소/화면 꺼짐 설정) + `scripts/zero-power` CLI | [docs/zero-power.md](docs/zero-power.md) |
 
-각 폴더의 `README.md`에 빌드·배포·키 매핑이 정리되어 있습니다.
+각 폴더의 `README.md`에는 빠른 시작(빌드·배포·키 매핑)이,
+`docs/`의 문서에는 아키텍처·인터페이스(API)·설정 스키마·내부 동작이 정리되어 있습니다.
+
+## 문서
+
+- [`docs/multilingual-ime.md`](docs/multilingual-ime.md) — libczime 상세 문서
+  - 처리 파이프라인(후크 9개와 VKey 프로토콜), `engine.h` / `hangul.h` / `ja.h` / `zh.h` API,
+    언어별 조성 규칙, 설정 스키마, skip 목록, 로그, 빌드·테스트, 배포, 설정 앱
+- [`docs/zero-power.md`](docs/zero-power.md) — ZeroPowerApp 상세 문서
+  - 실행 흐름, `platform::` 인터페이스(power_service / device_status / linux_input /
+    screenshot_service), viewmodel subjects, 화면·위젯, 키 라우팅·단축키, 설정 스키마,
+    idle 상태 머신, 배터리 경고, CLI 명령, 빌드·배포
 
 ## 빌드 환경
 
