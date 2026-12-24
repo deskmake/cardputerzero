@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=IME Settings
+Comment=Korean/Japanese/Chinese input settings
+Exec=/usr/bin/python3 /home/deskmake/czime-deploy/czime_settings_app.py
+Icon=share/images/Keyboard.png
+Terminal=false
+Categories=Utility;
+StartupNotify=false
