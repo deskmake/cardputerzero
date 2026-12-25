@@ -403,3 +403,7 @@ sudo dpkg -i ZeroPowerApp_0.1.0_rev1_arm64.deb  # 기기 설치: /usr/bin/zero_p
 5. 설정 observer 는 등록 시 1회 콜백 → 시작 직후 같은 값으로 1회 저장이 추가로 일어남(무해).
 6. `SETTINGS` 에서 `'1'` 은 설정 페이지에서만 동작, 다른 페이지에서는 소비만 됨(동작 없음).
 7. `navShortcutMode`(ESC→4 등) 는 이 앱에서 미사용.
+
+---
+
+_문서 작성: Hermes Agent (AI) — 소스 코드를 직접 읽고 작성. 모델: `deepseek/deepseek-v4.1-flash-1214`, `Qwen4-35B-A3B-Basalt`_
