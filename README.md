@@ -37,6 +37,10 @@ M5CardputerZero (Raspberry Pi CM0) 핸드헬드용 자작 도구 모음입니다
   - 모델: `deepseek/deepseek-v4.1-flash-1214` (OpenRouter),
     `Qwen4-35B-A3B-Basalt` (로컬 엔드포인트, DGX Spark)
 
-## 기타
+## 라이선스
 
-- 라이선스: 각 폴더의 원본 조건을 따릅니다 (zero-power는 `CardputerZero/Template` 기반, MIT).
+- 이 저장소의 자체 작성 코드: **MIT** — [`LICENSE`](LICENSE) (© 2026 deskmake)
+- `zero-power/`: `CardputerZero/Template` 파생 — [`zero-power/LICENSE`](zero-power/LICENSE)
+  (MIT, © 2026 M5Stack CardputerZero Community) 유지
+- 제3자 저작물·참고 자료(폰트, `zh_dict.h` 의 ibus-table 데이터 LGPL 2.1+ 등):
+  [`THIRD_PARTY.md`](THIRD_PARTY.md) 참조
