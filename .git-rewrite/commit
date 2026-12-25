@@ -1,6 +1,0 @@
-tree 2632e6a4efe48828cfd4dc10f92886c7425a2ea1
-parent c0fb8d50756a79fcf4733a3dd5b95365484d8fc0
-author Sun-Myeong Kim <deskmake@users.noreply.github.com> 1798215338 +0900
-committer Sun-Myeong Kim <deskmake@users.noreply.github.com> 1798215338 +0900
-
-docs: add AI attribution (Hermes Agent; deepseek-v4.1-flash + Qwen4-35B local)
