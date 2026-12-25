@@ -30,7 +30,7 @@ M5CardputerZero (Raspberry Pi CM0) 핸드헬드용 자작 도구 모음입니다
 
 ## 개발 (AI 지원)
 
-- 사람: **Sun-Myeong Kim** — 요구사항·설계 방향·검증(실기기 확인)
+- 사람: **deskmake** — 요구사항·설계 방향·검증(실기기 확인)
 - AI 어시스턴트: **Hermes Agent** (Nous Research) — 코드 작성·디버깅·문서화
   - 모델: `deepseek/deepseek-v4.1-flash-1214` (OpenRouter),
     `Qwen4-35B-A3B-Basalt` (로컬 엔드포인트, DGX Spark)
