@@ -11,6 +11,7 @@
 | --- | --- |
 | M5Stack CardputerZero 공식 문서 — https://docs.m5stack.com/en/CardputerZero , https://docs.m5stack.com/en/compute/cardputerzero/usage | 하드웨어 사양(CM0, 320x170 패널, 46키 TCA8418, BQ27220 등)·사용법(키보드) 근거. 실기기에서 교차 확인 |
 | `CardputerZero/Template` — https://github.com/CardputerZero/Template | **zero-power 기반 저장소** (LVGL 9 fbdev 스캐폴딩, reactive subject/binding, ScreenManager, 위젯, CMake preset·cm0-package, 데스크톱 시뮬레이터) |
+| `terebyte/hangul-ime` — https://github.com/terebyte/hangul-ime (MIT) | 기기 벤더 hangul-ime 의 **원본 소스 저장소**: `libhangul-ime.so` (libinput/xkbcommon 래핑, `LD_PRELOAD` 드롭인), 설정 앱(`app/app.py`, 프레임버퍼+evdev, practice box). libczime 은 셰임 프로토콜(VKey 대체, 드롭인) 호환을 참고하되 코드·테이블은 재사용하지 않고 독립 작성 |
 | M5CardputerZero-UserDemo SDK(BSP) — https://github.com/CardputerZero/M5CardputerZero-UserDemo (`cmake/toolchains/cp0-aarch64-linux-gnu.cmake`, CP0 SDK v0.0.4) | zero-power 크로스 툴체인/SDK 설정 |
 | `app-builder.json` 스키마 (Template 저장소의 `docs/APP_BUILDER_JSON.md`) | 앱스토어 메타데이터 필드 |
 | LVGL 9 (lv_subject, lv_snapshot_take, lv_linux_fbdev, lv_font_free_type 등) | UI·subject 바인딩·스크린샷 합성 |

@@ -327,8 +327,9 @@ APPLaunch 앱 목록에 등록되는 **독립 실행 파이썬 앱** (desktop �
 
 ## 참고한 부분 (References)
 
-- **벤더 hangul-ime 셰임**: libinput/xkbcommon 후크 지점과 VKey 대체 프로토콜(코드 0 합성키,
-  delete-then-retype)의 형태를 참고. 조성 테이블·규칙은 독립 작성(재사용 없음).
+- **벤더 hangul-ime 셰임** — 원본 소스: https://github.com/terebyte/hangul-ime (MIT, `libhangul-ime.so`):
+  libinput/xkbcommon 후크 지점과 VKey 대체 프로토콜(코드 0 합성키, delete-then-retype)의 형태,
+  `LD_PRELOAD` 사용자 systemd 드롭인 방식을 참고. 조성 테이블·규칙·코드는 독립 작성(재사용 없음).
 - **벤더 설정 앱**(`/usr/share/APPLaunch/apps/hangul-ime/app.py`): 설정 행 목록 + 입력 연습 칸
   구성, Pillow+Noto CJK 로 fb0 그리기, ctypes 로 엔진 호출하는 접근.
 - **APPLaunch / AppStore / ZClaw 바이너리**: `F/X/Z/C` 문자키 내비게이션, AppStore 의
