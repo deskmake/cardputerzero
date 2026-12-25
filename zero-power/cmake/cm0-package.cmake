@@ -62,9 +62,21 @@ install(FILES "${APP_GENERATED_DIR}/${PROJECT_NAME}.desktop"
 
 if(APP_INSTALL_SYSTEMD_SERVICE)
     install(FILES "${APP_GENERATED_DIR}/${PROJECT_NAME}.service"
-        DESTINATION "${CMAKE_INSTALL_LIBDIR}/systemd/system"
+        DESTINATION ${CMAKE_INSTALL_LIBDIR}/systemd/system
     )
 endif()
+
+# zero-power CLI helper (governor / WiFi power-save / screen / brightness) and
+# the systemd units that use it (boot apply + 15 s AUTO-mode timer).
+install(PROGRAMS "${CMAKE_CURRENT_SOURCE_DIR}/scripts/zero-power"
+    DESTINATION ${CMAKE_INSTALL_BINDIR}
+)
+install(FILES
+    "${CMAKE_CURRENT_SOURCE_DIR}/packaging/systemd/zero-power.service"
+    "${CMAKE_CURRENT_SOURCE_DIR}/packaging/systemd/zero-power-auto.service"
+    "${CMAKE_CURRENT_SOURCE_DIR}/packaging/systemd/zero-power-auto.timer"
+    DESTINATION ${CMAKE_INSTALL_LIBDIR}/systemd/system
+)
 
 install(FILES "${CMAKE_CURRENT_SOURCE_DIR}/README.md"
     DESTINATION "${CMAKE_INSTALL_DOCDIR}"
@@ -107,6 +119,26 @@ configure_file(
     "${APP_GENERATED_DIR}/conffiles"
     @ONLY
 )
-set(CPACK_DEBIAN_PACKAGE_CONTROL_EXTRA "${APP_GENERATED_DIR}/conffiles")
+configure_file(
+    "${CMAKE_CURRENT_LIST_DIR}/templates/postinst.in"
+    "${APP_GENERATED_DIR}/postinst"
+    @ONLY
+)
+configure_file(
+    "${CMAKE_CURRENT_LIST_DIR}/templates/prerm.in"
+    "${APP_GENERATED_DIR}/prerm"
+    @ONLY
+)
+file(CHMOD "${APP_GENERATED_DIR}/postinst"
+    PERMISSIONS OWNER_READ OWNER_WRITE OWNER_EXECUTE GROUP_READ GROUP_EXECUTE WORLD_READ WORLD_EXECUTE
+)
+file(CHMOD "${APP_GENERATED_DIR}/prerm"
+    PERMISSIONS OWNER_READ OWNER_WRITE OWNER_EXECUTE GROUP_READ GROUP_EXECUTE WORLD_READ WORLD_EXECUTE
+)
+set(CPACK_DEBIAN_PACKAGE_CONTROL_EXTRA
+    "${APP_GENERATED_DIR}/conffiles"
+    "${APP_GENERATED_DIR}/postinst"
+    "${APP_GENERATED_DIR}/prerm"
+)
 
 include(CPack)

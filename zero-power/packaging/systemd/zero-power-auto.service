@@ -1,0 +1,7 @@
+[Unit]
+Description=zero-power auto profile switch (battery/AC detection)
+ConditionPathExists=/usr/bin/zero-power
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/zero-power auto-apply

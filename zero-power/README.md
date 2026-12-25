@@ -34,7 +34,7 @@ CardputerZero 핸드헬드의 **전원 관리 앱**입니다. 전원 프로필(A
 
 ## 동작 방식
 
-- 프로필/화면/밝기 변경은 `/usr/local/bin/zero-power` CLI를 호출합니다
+- 프로필/화면/밝기 변경은 `/usr/bin/zero-power` CLI를 호출합니다
   (`zero-power ac|bat|min|auto`, `zero-power wifips on|off`,
   `zero-power screen on|off`, `zero-power bri <0-100>`).
   같은 스크립트가 `scripts/zero-power`에 있습니다.
@@ -50,12 +50,21 @@ CardputerZero 핸드헬드의 **전원 관리 앱**입니다. 전원 프로필(A
   - `keep_on_charging=yes|no`
 - 기본값은 `/etc/zero-power-app.conf`(또는 내장 기본값: 10초 후 20% 감소, 30초 후 꺼짐).
 
-## 필수 요구 사항
+## 패키지 구성 (deb)
 
-- 기기에 `/usr/local/bin/zero-power` 스크립트가 설치되어 있어야 합니다
-  (CPU governor 프로필 + WiFi 절전 + 화면/밝기 제어, 모드는 `/etc/zero-power-mode` 저장).
-  `scripts/zero-power` 참조.
-- AUTO 모드 타이머: systemd `zero-power-auto.timer`(15초) → `zero-power auto-apply`.
+deb 하나만 설치하면 동작에 필요한 것이 모두 들어갑니다:
+
+- `/usr/bin/zero_power_app` — 앱 본체 (+ `/usr/share/APPLaunch/applications/zero_power_app.desktop`)
+- `/usr/bin/zero-power` — CLI 헬퍼 (`scripts/zero-power`): governor / WiFi power-save / 화면 / 밝기,
+  모드 파일 `/etc/zero-power-mode`, 적용 기록 `/etc/zero-power-last`
+- `/usr/lib/systemd/system/zero-power.service` — 부팅 시 저장 프로필 적용 (`zero-power apply`)
+- `/usr/lib/systemd/system/zero-power-auto.service` + `zero-power-auto.timer` — AUTO 모드 15초 주기 자동 전환
+- `/etc/zero-power-app.conf` (conffile), `/usr/share/zero_power_app/{fonts,images,audio}`
+
+`postinst`/`prerm` 이 `zero-power.service` 와 `zero-power-auto.timer` 를 enable/disable 합니다.
+
+**요구사항**: CLI 는 sysfs(`/sys/...`) 와 `iw` 에 쓰기 위해 `sudo -n`(비번 없는 sudo)을
+사용합니다(CardputerZero 기본 사용자 기준). sudo 가 없으면 프로필/화면/밝기 변경만 실패합니다.
 
 ## 빌드
 

@@ -1,0 +1,12 @@
+[Unit]
+Description=Apply saved zero-power profile at boot
+ConditionPathExists=/usr/bin/zero-power
+After=local-fs.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/bin/zero-power apply
+
+[Install]
+WantedBy=multi-user.target

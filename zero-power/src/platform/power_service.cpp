@@ -19,7 +19,7 @@
 #endif
 
 #ifndef APP_ZERO_POWER_CLI
-#define APP_ZERO_POWER_CLI "/usr/local/bin/zero-power"
+#define APP_ZERO_POWER_CLI "/usr/bin/zero-power"
 #endif
 
 #ifndef APP_ZERO_POWER_LAST_FILE

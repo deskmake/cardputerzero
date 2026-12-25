@@ -1,7 +1,7 @@
 # ZeroPowerApp (zero-power) — 상세 문서
 
 CardputerZero(M5CardputerZero, Raspberry Pi CM0 / aarch64)용 **전원 관리 앱**(LVGL 9, fbdev)과
-그 제어용 CLI 스크립트(`/usr/local/bin/zero-power`)입니다.
+그 제어용 CLI 스크립트(`/usr/bin/zero-power`)입니다.
 
 - 전원 프로필(AC / BAT / MIN / AUTO), 화면 밝기·자동 감소·자동 꺼짐, 상태 팝업(배터리 상세·온도),
   배터리 잔량 경고, 스크린샷.
@@ -15,13 +15,15 @@ CardputerZero(M5CardputerZero, Raspberry Pi CM0 / aarch64)용 **전원 관리 �
 ```
 zero-power/
 ├── CMakeLists.txt, CMakePresets.json   # cp0-cross* 프리셋 (aarch64 cross) 
-├── cmake/                              # 툴체인·패키징 (.desktop 템플릿 등)
+├── cmake/                              # 툴체인·패키징 (cm0-package.cmake, templates/{app.desktop,conffiles,postinst,prerm}.in)
 ├── config/                             # 기본 설정 파일 (desktop 모드용)
 ├── assets/                             # 폰트·이미지 등 (install → /usr/share/zero_power_app)
-├── screenshot/                         # 스토어용 스크린샷
-├── scripts/zero-power                  # 전원 CLI 스크립트 (기기 /usr/local/bin/zero-power 와 동일)
+├── screenshot/                         # 스토어용 스크린샷 (store-*.png, 320x170)
+├── scripts/zero-power                  # 전원 CLI 스크립트 (deb → /usr/bin/zero-power)
+├── packaging/systemd/                  # zero-power.service, zero-power-auto.{service,timer}
+├── tools/gen_icon.py                   # 아이콘 생성 (런처 100/80px, 스토어 256px 평면)
 ├── deploy.sh                           # 빌드 → scp 배포 보조 스크립트
-├── app-builder.json                    # 앱스토어 메타데이터 (TODO 자리 포함)
+├── app-builder.json                    # 앱스토어 메타데이터
 └── src/
     ├── main.cpp                        # app::Application::run() 진입점
     ├── app/                            # app.cpp(Application, ShortcutController), screen_manager,
@@ -354,7 +356,7 @@ int battery_warn_update(int percent, bool charging, BatteryWarnState& state);
 
 ---
 
-## 10. CLI 스크립트 (`scripts/zero-power` → 기기 `/usr/local/bin/zero-power`)
+## 10. CLI 스크립트 (`scripts/zero-power` → 기기 `/usr/bin/zero-power`)
 
 | 명령 | 동작 |
 | --- | --- |
@@ -388,9 +390,21 @@ sudo dpkg -i zeropowerapp_0.1.0-1_arm64.deb  # 기기 설치: /usr/bin/zero_powe
 - CMake 정의: `APP_NAME=zero_power_app`, `APP_CONFIG_FILE`(device `/etc/zero-power-app.conf`),
   `APP_FRAMEBUFFER_DEVICE`(`/dev/fb0`), 설치 경로 `…/APPLaunch/applications/*.desktop`
   (cmake/cm0-package.cmake).
+- **deb 패키지 내용** (store 설치 한 번으로 동작하도록 all-in-one):
+  - `/usr/bin/zero_power_app`, `/usr/share/APPLaunch/applications/zero_power_app.desktop`
+  - `/usr/bin/zero-power` — CLI 헬퍼 (`scripts/zero-power`)
+  - `/usr/lib/systemd/system/zero-power.service` (부팅 시 `zero-power apply`)
+  - `/usr/lib/systemd/system/zero-power-auto.service` + `zero-power-auto.timer` (15초 `auto-apply`)
+  - `/etc/zero-power-app.conf` (conffile), `/usr/share/zero_power_app/{fonts,images,audio}`,
+    `/usr/share/APPLaunch/share/images/zeropower*.png`
+  - control 스크립트: `postinst`(unit enable, `zero-power.service`/`zero-power-auto.timer`),
+    `prerm`(remove/deconfigure 시 disable), `conffiles`
+- **권한 요구**: CLI 는 `/sys` 와 `iw` 쓰기에 `sudo -n`(비번 없는 sudo)을 사용 —
+  CardputerZero 기본 사용자 기준. sudo 불가 시 프로필/화면/밝기 변경만 실패하고 앱은 계속 동작.
 - `deploy.sh`: 워크플로 실행 후 `scp` 로 deb 전송 (REMOTE_USER/REMOTE_HOST 환경변수).
 - 기기 실행: APPLaunch 메뉴의 "Zero Power" 또는 `/usr/bin/zero_power_app`.
-  자동 시작 서비스는 의도적으로 없음(fb0 직접 렌더 → 다른 패널 앱과 충돌 회피).
+  앱 자체의 자동 시작 서비스는 없음(fb0 직접 렌더 → 다른 패널 앱과 충돌 회피).
+  (systemd 유닛은 CLI 헬퍼용: 부팅 적용 + auto 타이머)
 
 ---
 
@@ -428,7 +442,7 @@ CardputerZero Store 규정(cardputer.cc/#/documents/cp0-dev, cp0-submit)에 맞�
 - 제출: czdev(AppBuilder) 또는 https://dev.cardputer.cc/ → `CardputerZero/packages` PR +
   PR 댓글에 실기 데모 영상(실행·주요기능·종료) 필요.
 - (참고) 앱 프로세스는 사용자 권한(`deskmake`)으로 실행 — root 앱 금지 규정 준수.
-  다만 `/usr/local/bin/zero-power` 호출에 `sudo -n` 을 쓰므로 심사에서 설명이 필요할 수 있음.
+  다만 `/usr/bin/zero-power` 호출에 `sudo -n` 을 쓰므로 심사에서 설명이 필요할 수 있음.
 
 ## 참고한 부분 (References)
 

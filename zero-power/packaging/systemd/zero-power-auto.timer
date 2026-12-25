@@ -1,0 +1,9 @@
+[Unit]
+Description=Run zero-power auto-apply every 15s
+
+[Timer]
+OnBootSec=10s
+OnUnitActiveSec=15s
+
+[Install]
+WantedBy=timers.target
