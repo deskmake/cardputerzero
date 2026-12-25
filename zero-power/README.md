@@ -65,12 +65,12 @@ cd ~/CardputerZero-apps/zero-power
 cmake --workflow --preset cp0-cross-package
 ```
 
-산출물: `dist/ZeroPowerApp_0.1.0_rev1_arm64.deb`
+산출물: `dist/zeropowerapp_0.1.0-1_arm64.deb`
 
 ## 기기 설치
 
 ```bash
-sudo dpkg -i ZeroPowerApp_0.1.0_rev1_arm64.deb
+sudo dpkg -i zeropowerapp_0.1.0-1_arm64.deb
 ```
 
 APPLaunch 메뉴에서 "Zero Power"를 실행하거나 `/usr/bin/zero_power_app`을 직접 실행합니다.

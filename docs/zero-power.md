@@ -381,8 +381,8 @@ int battery_warn_update(int percent, bool charging, BatteryWarnState& state);
 ```bash
 source ~/opt/env.sh
 cmake --workflow --preset cp0-cross-package     # configure+build+deb
-# 산출물: dist/ZeroPowerApp_0.1.0_rev1_arm64.deb
-sudo dpkg -i ZeroPowerApp_0.1.0_rev1_arm64.deb  # 기기 설치: /usr/bin/zero_power_app
+# 산출물: dist/zeropowerapp_0.1.0-1_arm64.deb
+sudo dpkg -i zeropowerapp_0.1.0-1_arm64.deb  # 기기 설치: /usr/bin/zero_power_app
 ```
 
 - CMake 정의: `APP_NAME=zero_power_app`, `APP_CONFIG_FILE`(device `/etc/zero-power-app.conf`),
@@ -403,6 +403,32 @@ sudo dpkg -i ZeroPowerApp_0.1.0_rev1_arm64.deb  # 기기 설치: /usr/bin/zero_p
 5. 설정 observer 는 등록 시 1회 콜백 → 시작 직후 같은 값으로 1회 저장이 추가로 일어남(무해).
 6. `SETTINGS` 에서 `'1'` 은 설정 페이지에서만 동작, 다른 페이지에서는 소비만 됨(동작 없음).
 7. `navShortcutMode`(ESC→4 등) 는 이 앱에서 미사용.
+
+## 스토어 제출 메타데이터 (`app-builder.json`)
+
+CardputerZero Store 규정(cardputer.cc/#/documents/cp0-dev, cp0-submit)에 맞춘 값:
+
+| 필드 | 값 |
+| --- | --- |
+| `app_name` / `package_name` | `ZeroPower` / `zeropowerapp` (deb 패키지명과 동일한 lowercase) |
+| `version` | `0.1.0` → deb `zeropowerapp_0.1.0-1_arm64.deb` (Debian revision `1`) |
+| `store.summary` / `description` | 영문 한 줄 + 상세 설명 (`locales.ja`, `locales.zh-CN` 요약 포함) |
+| `store.categories` | `["System Tools"]` |
+| `store.icon` | `assets/images/store_icon.png` — 256x256 정사각 PNG, 라운드/테두리 없음 (`tools/gen_icon.py` 생성). 런처용 100/80px 아이콘은 별도 `zeropower*.png` |
+| `store.screenshots` | `screenshot/store-main.png`, `store-status.png`, `store-settings.png` (320x170 실기기 캡처) |
+| `store.license` | `MIT` (SPDX) |
+| `store.author` | `{"github": "deskmake", "display_name": "deskmake"}` |
+| `store.share_code` | `ZPWR` |
+| `store.permissions` | 7항목 모두 false (camera/microphone/imu/network/additional_hardware/background_service/external_display) |
+| `store.source_repo` | https://github.com/deskmake/cardputerzero |
+
+- deb 파일명 규격 `<packagename>_<version>-<revision>_<arch>.deb` —
+  `cmake/cm0-package.cmake` 의 `CPACK_PACKAGE_FILE_NAME`, `APP_DEBIAN_REVISION=1`,
+  maintainer `deskmake <deskmake@users.noreply.github.com>`.
+- 제출: czdev(AppBuilder) 또는 https://dev.cardputer.cc/ → `CardputerZero/packages` PR +
+  PR 댓글에 실기 데모 영상(실행·주요기능·종료) 필요.
+- (참고) 앱 프로세스는 사용자 권한(`deskmake`)으로 실행 — root 앱 금지 규정 준수.
+  다만 `/usr/local/bin/zero-power` 호출에 `sudo -n` 을 쓰므로 심사에서 설명이 필요할 수 있음.
 
 ## 참고한 부분 (References)
 

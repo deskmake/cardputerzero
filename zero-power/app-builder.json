@@ -1,26 +1,35 @@
 {
   "app_name": "ZeroPower",
-  "package_name": "zero_power_app",
+  "package_name": "zeropowerapp",
   "version": "0.1.0",
-  "description": "CardputerZero power profile controller (AC/BAT/MIN)",
+  "description": "CardputerZero power manager: AC/BAT/MIN/AUTO profiles, idle dim and screen-off, status popup, battery monitor",
   "store": {
-    "summary": "TODO: one line about your app (placeholders are auto-rejected)",
-    "description": "TODO: a longer description for the store detail page. Every TODO field in this store section must be replaced before publishing — the store validator rejects unedited template metadata.",
+    "summary": "Power profiles, auto dim/screen-off and battery monitor for CardputerZero",
+    "description": "Manage CardputerZero power from the device: switch CPU/WiFi power profiles (AC, BAT, MIN, AUTO with low-battery MIN), set idle brightness dimming and screen-off delays, toggle keep-screen-on while charging, and inspect a live status popup with governor, CPU frequency, battery voltage/current/temperature, cycle count, battery health and CPU temperature. Includes low-battery warnings (20% / 10%) and screenshot support.",
+    "locales": {
+      "ja": {
+        "summary": "電源プロファイル、自動減光・消灯、バッテリー監視のアプリ"
+      },
+      "zh-CN": {
+        "summary": "电源模式、自动减光息屏与电池监控管理应用"
+      }
+    },
     "categories": [
-      "TODO: pick 1-2 real categories from docs/APP_BUILDER_JSON.md"
+      "System Tools"
     ],
     "screenshots": [
-      "screenshot/app-simulator-dark-darwin.png",
-      "screenshot/app-simulator-light-darwin.png"
+      "screenshot/store-main.png",
+      "screenshot/store-status.png",
+      "screenshot/store-settings.png"
     ],
-    "icon": "assets/images/zeropower.png",
+    "icon": "assets/images/store_icon.png",
     "license": "MIT",
     "source_repo": "https://github.com/deskmake/cardputerzero",
     "author": {
       "github": "deskmake",
       "display_name": "deskmake"
     },
-    "share_code": "TODO",
+    "share_code": "ZPWR",
     "permissions": {
       "camera": false,
       "microphone": false,

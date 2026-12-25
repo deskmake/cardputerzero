@@ -16,13 +16,17 @@ BATT = (236, 248, 240, 255)   # off-white battery outline
 BOLT = (74, 222, 128, 255)    # bright green
 
 
-def build() -> Image.Image:
+def build(flat: bool = False) -> Image.Image:
     img = Image.new("RGBA", (S, S), (0, 0, 0, 0))
     d = ImageDraw.Draw(img)
 
-    # rounded square background with a subtle rim
-    d.rounded_rectangle((0, 0, S - 1, S - 1), radius=104, fill=BG)
-    d.rounded_rectangle((6, 6, S - 7, S - 7), radius=98, outline=BORDER, width=8)
+    if flat:
+        # store icon: full-bleed square, no rounded corners / rim (store adds its own mask)
+        d.rectangle((0, 0, S - 1, S - 1), fill=BG)
+    else:
+        # launcher icon: rounded square background with a subtle rim
+        d.rounded_rectangle((0, 0, S - 1, S - 1), radius=104, fill=BG)
+        d.rounded_rectangle((6, 6, S - 7, S - 7), radius=98, outline=BORDER, width=8)
 
     # battery body outline + terminal cap
     d.rounded_rectangle((84, 142, 300, 292), radius=34, outline=BATT, width=18)
@@ -46,8 +50,15 @@ def build() -> Image.Image:
 def main() -> None:
     os.makedirs(OUT_DIR, exist_ok=True)
     base = build()
-    for size, name in ((100, "zeropower_100.png"), (100, "zeropower.png"), (80, "zeropower_80.png")):
-        out = base.resize((size, size), Image.LANCZOS)
+    flat = build(flat=True)
+    targets = (
+        (base, 100, "zeropower_100.png"),
+        (base, 100, "zeropower.png"),
+        (base, 80, "zeropower_80.png"),
+        (flat, 256, "store_icon.png"),   # store requirement: square PNG 128..512, no rounded corners
+    )
+    for src, size, name in targets:
+        out = src.resize((size, size), Image.LANCZOS)
         path = os.path.join(OUT_DIR, name)
         out.save(path)
         print("wrote", path, out.size)
