@@ -21,6 +21,8 @@ M5CardputerZero (Raspberry Pi CM0) 핸드헬드용 자작 도구 모음입니다
   - 실행 흐름, `platform::` 인터페이스(power_service / device_status / linux_input /
     screenshot_service), viewmodel subjects, 화면·위젯, 키 라우팅·단축키, 설정 스키마,
     idle 상태 머신, 배터리 경고, CLI 명령, 빌드·배포
+- [`docs/REFERENCES.md`](docs/REFERENCES.md) — 두 프로젝트가 참고한 자료·근거 목록
+  (공식 문서, CardputerZero/Template, LVGL, 기기 내 벤더 산출물 역분석 결과, 실측 검증 방법)
 
 ## 빌드 환경
 

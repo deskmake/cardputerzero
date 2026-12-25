@@ -404,6 +404,20 @@ sudo dpkg -i ZeroPowerApp_0.1.0_rev1_arm64.deb  # 기기 설치: /usr/bin/zero_p
 6. `SETTINGS` 에서 `'1'` 은 설정 페이지에서만 동작, 다른 페이지에서는 소비만 됨(동작 없음).
 7. `navShortcutMode`(ESC→4 등) 는 이 앱에서 미사용.
 
+## 참고한 부분 (References)
+
+- **CardputerZero/Template**(https://github.com/CardputerZero/Template): 앱 스캐폴드(LVGL 9
+  fbdev, reactive subject/binding, ScreenManager, 위젯, CMake preset/cm0-package, 데스크톱
+  시뮬레이터)를 기반으로 프로필/설정/상태 팝업/절전 로직을 추가.
+- **M5Stack CardputerZero 공식 문서**: 하드웨어 사양·키보드 사용법 근거.
+- **LVGL 9**: subject/observer 바인딩, `lv_snapshot_take` + `lv_layer_top` 합성, fbdev 드라이버.
+- **Linux sysfs·유틸**: `power_supply/bq27220-0`, `thermal_zone0`, `cpufreq`,
+  `backlight`, `vcgencmd`.
+- **기기 벤더 zero-power 산출물**: 프로필(mode/last) 파일 컨벤션, auto 타이머.
+- **실측 근거**: 폰트 폭/행높이(PIL), `vcgencmd display_power` 이상 동작 실측(→ backlight
+  기준 화면 판정), uinput 키 주입 테스트.
+- 전체 목록: [REFERENCES.md](REFERENCES.md)
+
 ---
 
 _문서 작성: Hermes Agent (AI) — 소스 코드를 직접 읽고 작성. 모델: `deepseek/deepseek-v4.1-flash-1214`, `Qwen4-35B-A3B-Basalt`_

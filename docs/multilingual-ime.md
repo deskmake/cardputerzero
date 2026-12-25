@@ -325,6 +325,20 @@ APPLaunch 앱 목록에 등록되는 **독립 실행 파이썬 앱** (desktop �
 7. 셰임은 프로세스별 상태(언어 선택 포함)를 가지므로 앱마다 언어가 따로 놉니다 —
    시작 언어는 `start=` 로 고정됩니다.
 
+## 참고한 부분 (References)
+
+- **벤더 hangul-ime 셰임**: libinput/xkbcommon 후크 지점과 VKey 대체 프로토콜(코드 0 합성키,
+  delete-then-retype)의 형태를 참고. 조성 테이블·규칙은 독립 작성(재사용 없음).
+- **벤더 설정 앱**(`/usr/share/APPLaunch/apps/hangul-ime/app.py`): 설정 행 목록 + 입력 연습 칸
+  구성, Pillow+Noto CJK 로 fb0 그리기, ctypes 로 엔진 호출하는 접근.
+- **APPLaunch / AppStore / ZClaw 바이너리**: `F/X/Z/C` 문자키 내비게이션, AppStore 의
+  `cp0_keyboard_navigation_alias`(F→↑, X→↓, Z→←, C→→) → `skip` 기본 목록 근거.
+  ZClaw `process_key` 가 `xkb_state_key_get_syms` 를 먼저 호출해 0심이면 키를 버리는 흐름
+  → `get_syms`/`get_utf32` 후크 근거.
+- **데이터·폰트**: ibus-table pinyin_table(LGPL 2.1+, `zh_dict.h` 헤더에 고지),
+  Noto Sans CJK, Linux evdev/xkbcommon/libinput.
+- 전체 목록: [REFERENCES.md](REFERENCES.md)
+
 ---
 
 _문서 작성: Hermes Agent (AI) — 소스 코드를 직접 읽고 작성. 모델: `deepseek/deepseek-v4.1-flash-1214`, `Qwen4-35B-A3B-Basalt`_
